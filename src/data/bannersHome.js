@@ -1,58 +1,71 @@
 // ============================================================
-// BANNERS DEL CARRUSEL DE LA HOME — Victoria Modas
+// SLIDES DEL CARRUSEL DE LA PORTADA — Victoria Modas
 // ------------------------------------------------------------
-// Las imágenes ya traen el título y el logo dentro (16:9, 1672×941), así que
-// el carrusel no les pone texto encima. Archivos en
-// public/imagenes/banners/<archivo>.webp (+ <archivo>-900.webp para móvil).
+// Estilo campaña (tipo Moncler): foto a pantalla completa SIN texto dentro de
+// la imagen. El título, la bajada y los enlaces los pinta HeroCarrusel encima,
+// así se leen igual en celular y en escritorio y se pueden cambiar sin rehacer
+// la foto.
 //
-// El ORDEN de este arreglo es el orden en pantalla. Para cambiar una imagen:
-// reemplaza el WebP con el mismo nombre (y su versión -900) o agrega otra
-// entrada aquí.
+// Archivos en public/imagenes/banners/:
+//   <desktop>.webp        horizontal 16:9 (≈2400 px de ancho)
+//   <desktop>-1200.webp   la misma, 1200 px (pantallas medianas)
+//   <movil>.webp          (opcional) vertical 4:5 para celular
+// Sin `movil`, en celular se recorta la horizontal alrededor de `foco`
+// (object-position: dónde está la modelo en la foto, p. ej. '20% 50%').
 //
-// `to`: a dónde lleva el clic. El Pantalón Palazo todavía no está activo en el
-// catálogo, así que sus banners llevan a la categoría, no a una ficha que no
-// existe. Cuando se active, cambiar esos `to` a '/producto/pantalon-palazo'.
+// `tono`: 'claro' = texto crema sobre foto oscura (por defecto); 'oscuro' =
+// texto tinta sobre foto clara.
+// `textoEnImagen: true` marca los banners viejos que ya traen el título dentro
+// de la foto: se muestran sin texto encima hasta reemplazarlos.
+//
+// El ORDEN del arreglo es el orden en pantalla.
 // ============================================================
 export const BANNERS_HOME = [
   {
-    archivo: 'elige-tu-estilo',
-    alt: 'Elige tu estilo: pantalones Normal, Palazzo y Con Correa en un mismo look',
-    to: '/pantalones',
+    id: 'scuba-normal',
+    desktop: 'campana-scuba-normal',
+    foco: '20% 50%',
+    alt: 'Modelo con pantalón Scuba negro de pierna recta y blusa crema caminando por una calle de Barranco',
+    eyebrow: 'Nueva colección',
+    titulo: 'Scuba Normal',
+    bajada: 'El básico que combina con todo. Hecho en Perú.',
+    ctas: [
+      { texto: 'Comprar', to: '/producto/pantalon-scuba-vena' },
+      { texto: 'Ver pantalones', to: '/pantalones' },
+    ],
   },
   {
-    archivo: 'scuba-normal-modelo',
-    alt: 'Scuba Normal: pantalón negro de corte recto con blusa crema — básicos que combinan contigo',
-    to: '/producto/pantalon-scuba-vena',
+    id: 'scuba-correa',
+    desktop: 'campana-scuba-correa',
+    foco: '76% 50%',
+    alt: 'Modelo con pantalón Scuba beige con correa y hebilla circular en una galería de arte',
+    eyebrow: 'Detalles que elevan',
+    titulo: 'Scuba con Correa',
+    bajada: 'Hebilla circular y caída impecable, de la oficina a la noche.',
+    ctas: [
+      { texto: 'Comprar', to: '/producto/pantalon-scuba-correa' },
+      { texto: 'Ver pantalones', to: '/pantalones' },
+    ],
   },
   {
-    archivo: 'scuba-normal-colores',
-    alt: 'Pantalón Scuba Normal en azul marino, crema, negro, marrón y vino, tallas S, M y L',
-    to: '/producto/pantalon-scuba-vena',
+    id: 'vestidos-noche',
+    desktop: 'campana-vestidos',
+    foco: '18% 50%',
+    alt: 'Modelo con vestido azul marino de cuello drapeado en una terraza de Miraflores al anochecer',
+    eyebrow: 'Para tus noches',
+    titulo: 'Vestidos',
+    bajada: 'Siluetas que estilizan, en telas que se sienten bien.',
+    ctas: [{ texto: 'Ver vestidos', to: '/vestidos' }],
   },
   {
-    archivo: 'elegancia-que-se-nota',
-    alt: 'Elegancia que se nota: pantalón negro con correa y hebilla circular',
-    to: '/producto/pantalon-scuba-correa',
-  },
-  {
-    archivo: 'scuba-correa-modelo',
-    alt: 'Scuba con Correa: pantalón taupe con hebilla circular — detalles que elevan tu look',
-    to: '/producto/pantalon-scuba-correa',
-  },
-  {
-    archivo: 'scuba-correa-colores',
-    alt: 'Pantalón Scuba con Correa en negro, crema, taupe, gris y marrón chocolate, tallas S, M y L',
-    to: '/producto/pantalon-scuba-correa',
-  },
-  {
-    archivo: 'scuba-palazzo-modelo',
-    alt: 'Scuba Palazzo: pantalón celeste de pierna ancha — caída elegante para cada ocasión',
-    to: '/pantalones',
-  },
-  {
-    archivo: 'scuba-palazzo-colores',
-    alt: 'Pantalón Scuba Palazzo en negro, celeste, verde olivo, crema y vino, tallas S, M y L',
-    to: '/pantalones',
+    id: 'blusas',
+    desktop: 'campana-blusas',
+    foco: '72% 40%',
+    alt: 'Modelo con blusa de seda francesa azul de mangas abullonadas en una cafetería de Barranco',
+    eyebrow: 'Seda francesa',
+    titulo: 'Blusas',
+    bajada: 'Ligeras, frescas y con caída de lujo.',
+    ctas: [{ texto: 'Ver blusas', to: '/blusas' }],
   },
 ]
 
