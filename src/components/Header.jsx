@@ -29,6 +29,14 @@ export default function Header() {
   const { user } = useAuth()
   const cartCount = items.reduce((sum, item) => sum + item.quantity, 0)
 
+  // En la portada, mientras no se haga scroll, el header flota transparente
+  // sobre la foto de campaña (HeroCarrusel) con todo en crema, como en las
+  // tiendas de lujo. Al bajar vuelve al fondo crema con texto tinta.
+  const sobreFoto = location.pathname === '/' && !scrolled && !mobileMenuOpen
+  const cIcono = sobreFoto
+    ? 'text-cream hover:text-cream/80 hover:bg-cream/10'
+    : 'text-ink-soft hover:text-clay hover:bg-ink/5'
+
   // Links de navegación principal
   // ABRIGOS: oculto hasta tener stock con fotos (la página sigue activa en
   // /abrigos mostrando "Próximamente"). Para reactivarlo, descomenta la
@@ -114,9 +122,11 @@ export default function Header() {
       {/* Header */}
       <header
         className={`fixed top-8 left-0 right-0 z-40 w-full transition-all duration-500 ease-out ${
-          scrolled
-            ? 'bg-cream/90 backdrop-blur-md shadow-soft'
-            : 'bg-transparent'
+          sobreFoto
+            ? 'bg-transparent'
+            : scrolled
+              ? 'bg-cream/90 backdrop-blur-md shadow-soft'
+              : 'bg-transparent'
         } ${hidden ? '-translate-y-[140%]' : 'translate-y-0'}`}
       >
         <nav className="mx-auto flex max-w-7xl items-center justify-between p-4 lg:px-8" aria-label="Global">
@@ -124,16 +134,16 @@ export default function Header() {
           <div className="flex lg:flex-1">
             <Link
               to="/"
-              className="group flex items-center gap-2.5 font-serif text-2xl font-light tracking-wide text-ink transition-colors duration-300 hover:text-clay"
+              className={`group flex items-center gap-2.5 font-serif text-2xl font-light tracking-wide transition-colors duration-300 ${sobreFoto ? 'text-cream' : 'text-ink hover:text-clay'}`}
             >
               <img
                 src="/logo/isotipo.png"
                 alt=""
                 aria-hidden="true"
-                className="h-8 lg:h-10 w-auto"
+                className={`h-8 lg:h-10 w-auto transition-[filter] duration-300 ${sobreFoto ? 'brightness-0 invert' : ''}`}
                 onError={(e) => { e.currentTarget.style.display = 'none' }}
               />
-              <span>Victoria<span className="italic font-normal text-clay">Modas</span></span>
+              <span>Victoria<span className={`italic font-normal transition-colors duration-300 ${sobreFoto ? 'text-cream' : 'text-clay'}`}>Modas</span></span>
             </Link>
           </div>
 
@@ -141,7 +151,7 @@ export default function Header() {
           <div className="flex lg:hidden">
             <button
               type="button"
-              className="inline-flex items-center justify-center rounded-md p-2.5 text-ink hover:bg-ink/5 transition-all"
+              className={`inline-flex items-center justify-center rounded-md p-2.5 transition-all ${sobreFoto ? 'text-cream hover:bg-cream/10' : 'text-ink hover:bg-ink/5'}`}
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Abrir menú de navegación"
             >
@@ -158,9 +168,13 @@ export default function Header() {
                   key={item.name}
                   to={item.href}
                   className={`border-b pb-1 text-xs font-medium uppercase tracking-[0.15em] transition-colors duration-300 ${
-                    active
-                      ? 'border-clay text-ink'
-                      : 'border-transparent text-ink-soft hover:border-clay/40 hover:text-clay'
+                    sobreFoto
+                      ? active
+                        ? 'border-cream text-cream'
+                        : 'border-transparent text-cream/90 hover:border-cream/60 hover:text-cream'
+                      : active
+                        ? 'border-clay text-ink'
+                        : 'border-transparent text-ink-soft hover:border-clay/40 hover:text-clay'
                   }`}
                 >
                   {item.name}
@@ -173,7 +187,7 @@ export default function Header() {
               {({ open }) => (
                 <>
                   <Menu.Button
-                    className="inline-flex items-center gap-1 border-b border-transparent pb-1 text-xs font-medium uppercase tracking-[0.15em] text-ink-soft transition-colors duration-300 hover:border-clay/40 hover:text-clay"
+                    className={`inline-flex items-center gap-1 border-b border-transparent pb-1 text-xs font-medium uppercase tracking-[0.15em] transition-colors duration-300 ${sobreFoto ? 'text-cream/90 hover:border-cream/60 hover:text-cream' : 'text-ink-soft hover:border-clay/40 hover:text-clay'}`}
                   >
                     Ayuda
                     <ChevronDownIcon
@@ -224,9 +238,7 @@ export default function Header() {
             {/* Búsqueda */}
             <button
               onClick={() => setSearchOpen(true)}
-              className={`p-2 rounded-md transition-all duration-300 ${
-                'text-ink-soft hover:text-clay hover:bg-ink/5'
-              }`}
+              className={`p-2 rounded-md transition-all duration-300 ${cIcono}`}
               aria-label="Buscar productos (Ctrl+K)"
             >
               <MagnifyingGlassIcon className="h-6 w-6" />
@@ -235,7 +247,7 @@ export default function Header() {
             {/* Mi cuenta */}
             <Link
               to="/mi-cuenta"
-              className="p-2 rounded-md text-ink-soft hover:text-clay hover:bg-ink/5 transition-all duration-300"
+              className={`p-2 rounded-md transition-all duration-300 ${cIcono}`}
               aria-label={user ? 'Mi cuenta' : 'Ingresar o crear cuenta'}
             >
               <UserIcon className="h-6 w-6" />
@@ -244,7 +256,7 @@ export default function Header() {
             {/* Favoritos */}
             <Link
               to="/favoritos"
-              className="relative p-2 rounded-md text-ink-soft hover:text-clay hover:bg-ink/5 transition-all duration-300"
+              className={`relative p-2 rounded-md transition-all duration-300 ${cIcono}`}
               aria-label={`Favoritos${favCount > 0 ? ` (${favCount})` : ''}`}
             >
               <HeartIcon className="h-6 w-6" />
@@ -259,7 +271,7 @@ export default function Header() {
             <button
               type="button"
               onClick={openDrawer}
-              className="relative rounded-md p-2 text-ink-soft transition-all duration-300 hover:bg-ink/5 hover:text-clay"
+              className={`relative rounded-md p-2 transition-all duration-300 ${cIcono}`}
               aria-label={`Abrir carrito${cartCount > 0 ? ` (${cartCount} producto${cartCount !== 1 ? 's' : ''})` : ' (vacío)'}`}
             >
               <ShoppingCartIcon className="h-6 w-6" />

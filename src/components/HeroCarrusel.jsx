@@ -96,7 +96,7 @@ export default function HeroCarrusel() {
 
   return (
     <section
-      className="relative bg-cream pt-24 lg:pt-[6.5rem]"
+      className="relative bg-ink pt-8"
       role="region"
       aria-roledescription="carrusel"
       aria-label="Campañas de Victoria Modas"
@@ -112,7 +112,7 @@ export default function HeroCarrusel() {
       <h1 className="sr-only">Victoria Modas — Moda femenina, hecha en Perú</h1>
 
       <div
-        className="group/hero relative h-[calc(100svh-6rem)] bg-ink max-h-[860px] min-h-[520px] w-full touch-pan-y overflow-hidden lg:h-[calc(100svh-6.5rem)] lg:max-h-[920px]"
+        className="group/hero relative h-[calc(100svh-2rem)] max-h-[960px] min-h-[560px] w-full touch-pan-y overflow-hidden bg-ink"
         onPointerDown={(e) => {
           inicioX.current = e.clientX
           deslizo.current = false
@@ -142,6 +142,9 @@ export default function HeroCarrusel() {
                   >
                     <FotoSlide b={b} prioridad={i === 0} />
                   </div>
+
+                  {/* Velo superior: el header flota transparente encima de la foto */}
+                  <div aria-hidden="true" className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink/45 to-transparent" />
 
                   {!b.textoEnImagen && (
                     <>
