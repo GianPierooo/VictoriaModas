@@ -235,19 +235,23 @@ export default function AdminProductFormPage() {
     setVariantes((prev) => prev.filter((v) => v._key !== key))
   }
 
+  // Acepta varias fotos a la vez (todas del color elegido), en el orden en
+  // que se seleccionaron.
   const subirImagen = async (e) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const files = [...(e.target.files || [])]
+    if (!files.length) return
     if (!colorImagenNueva) {
       toast.error('Elige a qué color pertenece la foto antes de subirla.')
       e.target.value = ''
       return
     }
+    const color = colores.find((c) => c.id === colorImagenNueva)
     try {
-      const nueva = await uploadProductoImagen(productoId, colorImagenNueva, file, imagenes.length)
-      const color = colores.find((c) => c.id === colorImagenNueva)
-      setImagenes((prev) => [...prev, { ...nueva, colores: { nombre: color?.nombre } }])
-      toast.success('Foto subida.')
+      for (const [i, file] of files.entries()) {
+        const nueva = await uploadProductoImagen(productoId, colorImagenNueva, file, imagenes.length + i)
+        setImagenes((prev) => [...prev, { ...nueva, colores: { nombre: color?.nombre } }])
+      }
+      toast.success(files.length > 1 ? `${files.length} fotos subidas.` : 'Foto subida.')
     } catch (err) {
       toast.error('No se pudo subir la foto: ' + err.message)
     } finally {
@@ -358,8 +362,8 @@ export default function AdminProductFormPage() {
               </div>
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-ink/20 px-5 py-2.5 text-xs uppercase tracking-[0.12em] text-ink transition-colors hover:border-ink">
                 <PlusIcon className="h-4 w-4" />
-                Subir foto
-                <input type="file" accept="image/*" onChange={subirImagen} className="hidden" />
+                Subir fotos
+                <input type="file" accept="image/*" multiple onChange={subirImagen} className="hidden" />
               </label>
             </div>
 

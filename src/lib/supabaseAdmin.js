@@ -302,10 +302,33 @@ export async function listMovimientosRecientes(limite = 15) {
 // ---------------------------------------------------------
 // Imágenes (Supabase Storage, bucket público `productos-imagenes`)
 // ---------------------------------------------------------
-export async function uploadProductoImagen(productoId, colorId, file, orden = 0) {
+// Las fotos de IA o del celular pesan 2–5 MB: antes de subirlas se reducen a
+// 1600 px como máximo por lado y se pasan a WebP (≈150–300 KB), para que la
+// tienda no se vuelva lenta. Si el navegador no puede convertir, sube el original.
+const LADO_MAX_PX = 1600
+async function comprimirAWebp(file) {
+  if (!file.type.startsWith('image/') || file.type === 'image/gif') return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const escala = Math.min(1, LADO_MAX_PX / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * escala)
+    canvas.height = Math.round(bitmap.height * escala)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close?.()
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/webp', 0.82))
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' })
+  } catch {
+    return file
+  }
+}
+
+export async function uploadProductoImagen(productoId, colorId, original, orden = 0) {
+  const file = await comprimirAWebp(original)
   const ext = file.name.split('.').pop()
   const path = `${productoId}/${colorId || 'general'}-${Date.now()}.${ext}`
-  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file)
+  const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type, cacheControl: '31536000' })
   if (upErr) throw upErr
   const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path)
   const { data, error } = await supabase
