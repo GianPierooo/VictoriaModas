@@ -4,6 +4,7 @@ import { getAjuste, setAjuste } from '../../lib/supabaseAdmin.js'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useDocumentMeta } from '../../hooks/useDocumentMeta.js'
 import { FREE_SHIPPING_THRESHOLD } from '../../utils/price.js'
+import { calcularDespacho, duracionCorta, fechaBonita } from '../../utils/urgencia.js'
 import { PageHeader, btnPrimary, btnSecondary, inputClass, labelClass } from '../../components/admin/AdminUI.jsx'
 
 const MAX_ANUNCIOS = 6
@@ -112,6 +113,141 @@ export default function AdminAjustesPage() {
           {guardando ? 'Publicando…' : 'Publicar cambios'}
         </button>
       </section>
+
+      <AjustesDespacho />
     </div>
+  )
+}
+
+// ------------------------------------------------------------
+// Despacho: hora de corte real. Con esto la ficha de producto muestra
+// "Pídelo en las próximas 3 h 20 min y sale hoy" y la fecha estimada de
+// llegada. Apagado (o sin guardar) → la web no muestra esa línea.
+// ------------------------------------------------------------
+const DIAS = [
+  { n: 1, l: 'Lun' }, { n: 2, l: 'Mar' }, { n: 3, l: 'Mié' }, { n: 4, l: 'Jue' },
+  { n: 5, l: 'Vie' }, { n: 6, l: 'Sáb' }, { n: 0, l: 'Dom' },
+]
+const DESPACHO_INICIAL = { activo: false, hora_corte: '15:00', dias: [1, 2, 3, 4, 5, 6], lima_min: 2, lima_max: 4, feriados: [] }
+
+function AjustesDespacho() {
+  const toast = useToast()
+  const [cfg, setCfg] = useState(null)
+  const [original, setOriginal] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  useEffect(() => {
+    getAjuste('despacho')
+      .then((v) => {
+        const c = { ...DESPACHO_INICIAL, ...(v || {}) }
+        setCfg(c)
+        setOriginal(JSON.stringify(c))
+      })
+      .catch((e) => toast.error('No se pudo cargar el despacho: ' + e.message))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (!cfg) return null
+  const cambiado = JSON.stringify(cfg) !== original
+  const set = (k, v) => setCfg((c) => ({ ...c, [k]: v }))
+  const toggleDia = (n) => set('dias', cfg.dias.includes(n) ? cfg.dias.filter((d) => d !== n) : [...cfg.dias, n].sort())
+  const despacho = calcularDespacho({ ...cfg, activo: true })
+
+  const guardar = async () => {
+    if (!cfg.dias.length) return toast.error('Elige al menos un día de despacho.')
+    if (Number(cfg.lima_max) < Number(cfg.lima_min)) return toast.error('El máximo de días no puede ser menor que el mínimo.')
+    if ((cfg.feriados || []).some((f) => !/^\d{4}-\d{2}-\d{2}$/.test(f))) return toast.error('Escribe los feriados como AAAA-MM-DD, separados por coma.')
+    setGuardando(true)
+    try {
+      const limpio = { ...cfg, lima_min: Number(cfg.lima_min), lima_max: Number(cfg.lima_max) }
+      await setAjuste('despacho', limpio)
+      setCfg(limpio)
+      setOriginal(JSON.stringify(limpio))
+      toast.success(limpio.activo ? 'Despacho publicado. Se ve en las fichas de producto.' : 'Guardado. La línea de despacho está apagada en la web.')
+    } catch (err) {
+      toast.error('No se pudo guardar: ' + err.message)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <section className="mt-8 rounded-xl bg-white p-6 shadow-soft ring-1 ring-ink/10">
+      <h2 className="mb-1 font-serif text-lg font-light text-ink">Despacho y hora de corte</h2>
+      <p className="mb-5 text-sm font-light text-ink-soft">
+        Si la tienda despacha el mismo día los pedidos que llegan antes de cierta hora, la ficha de producto lo dice con una cuenta real
+        («Pídelo en las próximas 3 h 20 min y sale hoy»). Actívalo solo si lo cumples siempre: es una promesa a la clienta.
+      </p>
+
+      <label className="mb-5 flex items-center gap-2.5 text-sm text-ink">
+        <input type="checkbox" checked={cfg.activo} onChange={(e) => set('activo', e.target.checked)} className="h-4 w-4 accent-clay" />
+        Mostrar en la web
+      </label>
+
+      <div className="mb-5 grid gap-5 sm:grid-cols-3">
+        <div>
+          <label className={labelClass} htmlFor="hora-corte">Hora de corte (Lima)</label>
+          <input id="hora-corte" type="time" value={cfg.hora_corte} onChange={(e) => set('hora_corte', e.target.value)} className={inputClass} />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="lima-min">Llega a Lima en (mín.)</label>
+          <input id="lima-min" type="number" min="0" max="10" value={cfg.lima_min} onChange={(e) => set('lima_min', e.target.value)} className={inputClass} />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="lima-max">… (máx.) días hábiles</label>
+          <input id="lima-max" type="number" min="0" max="15" value={cfg.lima_max} onChange={(e) => set('lima_max', e.target.value)} className={inputClass} />
+        </div>
+      </div>
+
+      <p className={labelClass}>Días que despachas</p>
+      <div className="mb-6 flex flex-wrap gap-2">
+        {DIAS.map((d) => (
+          <button
+            key={d.n}
+            type="button"
+            onClick={() => toggleDia(d.n)}
+            aria-pressed={cfg.dias.includes(d.n)}
+            className={`rounded-full border px-4 py-1.5 text-xs uppercase tracking-wide transition-colors ${
+              cfg.dias.includes(d.n) ? 'border-ink bg-ink text-cream' : 'border-ink/20 text-ink-soft hover:border-ink'
+            }`}
+          >
+            {d.l}
+          </button>
+        ))}
+      </div>
+
+      <div className="mb-6">
+        <label className={labelClass} htmlFor="feriados">Feriados extra (no se despacha ni se entrega)</label>
+        <input
+          id="feriados"
+          type="text"
+          value={(cfg.feriados || []).join(', ')}
+          onChange={(e) => set('feriados', e.target.value.split(/[,\s]+/).filter(Boolean))}
+          placeholder="2027-03-25, 2027-03-26"
+          className={inputClass}
+        />
+        <p className="mt-1.5 text-xs text-ink-muted">
+          Los feriados nacionales fijos ya están incluidos. Agrega aquí Jueves y Viernes Santo de cada año o días que no trabajes, como AAAA-MM-DD.
+        </p>
+      </div>
+
+      {despacho && (
+        <>
+          <p className={labelClass}>Así se vería ahora mismo</p>
+          <div className="mb-6 rounded-lg bg-cream px-4 py-3 text-sm font-light text-ink-soft">
+            <p className="text-ink">
+              {despacho.saleHoy
+                ? `Pídelo en las próximas ${duracionCorta(despacho.minutosRestantes)} y sale hoy`
+                : `Pídelo hoy y sale ${despacho.esManana ? 'mañana' : `el ${fechaBonita(despacho.diaSalida)}`}`}
+            </p>
+            <p>Llega en Lima entre el {fechaBonita(despacho.llegaDesde)} y el {fechaBonita(despacho.llegaHasta)} · provincias por agencia</p>
+          </div>
+        </>
+      )}
+
+      <button type="button" onClick={guardar} disabled={!cambiado || guardando} className={btnPrimary}>
+        {guardando ? 'Guardando…' : 'Guardar despacho'}
+      </button>
+    </section>
   )
 }

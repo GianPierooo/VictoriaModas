@@ -190,7 +190,7 @@ export default function Footer() {
         href={`https://wa.me/${WHATSAPP_NUMBER}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="group fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-soft transition-transform duration-300 hover:scale-105"
+        className="vm-flotante group fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-soft transition-transform duration-300 hover:scale-105"
         style={{ backgroundColor: '#25D366', animation: 'fadeIn 0.6s ease-out both' }}
         aria-label="Escríbenos por WhatsApp"
       >

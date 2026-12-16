@@ -10,6 +10,7 @@
 // del proyecto (ver `src/lib/supabaseClient.js`).
 // ============================================================
 import { supabase } from './supabaseClient.js'
+import { finDeDiaLima } from '../utils/urgencia.js'
 import { validarCupon, calcularDescuento } from './cupones.js'
 
 const BUCKET = 'productos-imagenes'
@@ -169,7 +170,9 @@ export async function replaceVariantes(productoId, variantes) {
     // sin oferta. Ver api/stock.js#ofertaFor (solo cuenta como oferta si es
     // mayor al precio actual).
     precio_anterior_pen: v.precio_anterior_pen === '' ? null : Number(v.precio_anterior_pen),
-    oferta_hasta: v.oferta_hasta === '' ? null : v.oferta_hasta,
+    // La fecha elegida cuenta hasta las 23:59 de ese día en Lima (antes se
+    // guardaba como medianoche UTC = 7 p. m. del día anterior en Lima).
+    oferta_hasta: v.oferta_hasta === '' ? null : finDeDiaLima(v.oferta_hasta),
     canal: v.canal || 'menor',
     activo: v.activo !== false,
   }))

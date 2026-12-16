@@ -809,6 +809,7 @@ export default function ChatWidget() {
         onClick={() => (open ? closeAndReset() : setOpen(true))}
         aria-label={open ? 'Cerrar asistente' : 'Abrir asistente de Victoria Modas'}
         aria-expanded={open}
+        className="vm-flotante"
         style={{
           position: 'fixed',
           bottom: 24,

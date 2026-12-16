@@ -15,6 +15,7 @@ import {
 } from '../../lib/supabaseAdmin.js'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useDocumentMeta } from '../../hooks/useDocumentMeta.js'
+import { esEtiquetaDeDescuento, fechaLima } from '../../utils/urgencia.js'
 
 const labelClass = 'mb-2 block text-[10px] uppercase tracking-luxe text-ink-muted'
 const inputClass =
@@ -115,7 +116,7 @@ export default function AdminProductFormPage() {
             precio_menor_pen: v.precio_menor_pen ?? '',
             precio_mayor_pen: v.precio_mayor_pen ?? '',
             precio_anterior_pen: v.precio_anterior_pen ?? '',
-            oferta_hasta: v.oferta_hasta ? v.oferta_hasta.slice(0, 10) : '',
+            oferta_hasta: fechaLima(v.oferta_hasta),
             canal: v.canal,
             activo: v.activo,
           }))
@@ -148,6 +149,10 @@ export default function AdminProductFormPage() {
     }
     if (!form.nombre.trim()) {
       toast.error('El nombre es obligatorio.')
+      return
+    }
+    if (esEtiquetaDeDescuento(form.badge)) {
+      toast.error('La etiqueta no puede llevar números ni "oferta". Para una rebaja real, carga el "P. antes" en las variantes: la web calcula el % sola.')
       return
     }
     setGuardando(true)
@@ -198,7 +203,7 @@ export default function AdminProductFormPage() {
         (data.producto_variantes || []).map((v) => ({
           _key: v.id, id: v.id, talla_id: v.talla_id, color_id: v.color_id, stock: v.stock,
           precio_menor_pen: v.precio_menor_pen ?? '', precio_mayor_pen: v.precio_mayor_pen ?? '',
-          precio_anterior_pen: v.precio_anterior_pen ?? '', oferta_hasta: v.oferta_hasta ? v.oferta_hasta.slice(0, 10) : '',
+          precio_anterior_pen: v.precio_anterior_pen ?? '', oferta_hasta: fechaLima(v.oferta_hasta),
           canal: v.canal, activo: v.activo,
         }))
       )
@@ -328,7 +333,7 @@ export default function AdminProductFormPage() {
           </div>
           <div>
             <label className={labelClass}>Etiqueta (badge)</label>
-            <input type="text" name="badge" value={form.badge} onChange={handleChange} placeholder="Nuevo, -20%..." className={inputClass} />
+            <input type="text" name="badge" value={form.badge} onChange={handleChange} placeholder="Nuevo, Edición limitada…" className={inputClass} />
           </div>
         </div>
 

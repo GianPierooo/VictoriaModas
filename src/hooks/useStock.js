@@ -126,9 +126,18 @@ export function useStock() {
     return mejor
   }
 
+  // Unidades REALES de una variante (número o null si no hay dato). Solo se
+  // usa para "Quedan N" cuando N está entre 1 y 3 — ver utils/urgencia.js.
+  const getStock = (id, color, talla) => {
+    if (!state) return null
+    const it = state.byKey.get(keyOf(id, color, talla))
+    return typeof it?.stock === 'number' ? it.stock : null
+  }
+
   return {
     ready: !!state,
     source: state?.source || 'none',
+    getStock,
     getEstado,
     getEstadoProducto,
     getPrecio,

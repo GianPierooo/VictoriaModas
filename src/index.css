@@ -313,3 +313,15 @@
   to { width: 100%; }
 }
 .vm-progreso { animation-name: vm-progreso; animation-timing-function: linear; animation-fill-mode: both; }
+
+/* Ficha de producto: con la barra de compra fija visible (celular/tablet),
+   los botones flotantes de WhatsApp y del asistente suben para no taparla.
+   Ver src/components/producto/BarraCompraMovil.jsx. */
+@media (max-width: 1023px) {
+  .vm-flotante {
+    transition: bottom 0.5s ease-out, transform 0.3s ease, background 0.25s ease;
+  }
+  .vm-con-barra .vm-flotante {
+    bottom: 92px !important;
+  }
+}

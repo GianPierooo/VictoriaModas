@@ -7,8 +7,6 @@ import {
   ChevronLeftIcon,
   ChevronUpIcon,
   ChatBubbleLeftRightIcon,
-  TruckIcon,
-  ArrowPathIcon
 } from '@heroicons/react/24/outline'
 import Layout from '../components/Layout.jsx'
 import QuantitySelector from '../components/QuantitySelector'
@@ -20,8 +18,13 @@ import { COLOR_HEX } from '../utils/colorMap.js'
 import { useProducts } from '../hooks/useProducts.js'
 import { useDocumentMeta } from '../hooks/useDocumentMeta.js'
 import { useStock, estadoStyle } from '../hooks/useStock.js'
-import { formatPEN, formatFechaCorta } from '../utils/price.js'
+import { formatPEN } from '../utils/price.js'
 import { trackEvent } from '../lib/metaPixel.js'
+import { useDatosVenta } from '../hooks/useDatosVenta.js'
+import { UMBRAL_POCAS } from '../utils/urgencia.js'
+import CuentaRegresiva from '../components/producto/CuentaRegresiva.jsx'
+import PromesaEntrega from '../components/producto/PromesaEntrega.jsx'
+import BarraCompraMovil from '../components/producto/BarraCompraMovil.jsx'
 
 const SITE_URL = 'https://www.victoriamodas.online'
 
@@ -60,8 +63,18 @@ export default function ProductPage() {
 
   // Stock en vivo (si la hoja no está conectada, estado = 'consultar' y el
   // indicador no se muestra; no altera el diseño).
-  const { getEstado, getPrecio, getPrecioProducto, getOferta, getOfertaProducto } = useStock()
+  const { getEstado, getStock, getPrecio, getPrecioProducto, getOferta, getOfertaProducto } = useStock()
   const stockStyle = estadoStyle(getEstado(productId, selectedColor, selectedSize))
+  // Unidades REALES por talla del color elegido: "Quedan N" solo con 1 a 3.
+  const pocasDe = (talla) => {
+    const n = getStock(productId, selectedColor, talla)
+    return n != null && n >= 1 && n <= UMBRAL_POCAS ? n : null
+  }
+  const pocasElegida = pocasDe(selectedSize)
+  // Prueba social y despacho: solo datos reales (ver hooks/useDatosVenta.js).
+  const { ventasSemana, despacho } = useDatosVenta()
+  const ventas = ventasSemana(productId)
+  const anclaComprarRef = useRef(null)
   // Precio retail: el de la variante elegida, o el representativo del producto.
   const precio = getPrecio(productId, selectedColor, selectedSize) ?? getPrecioProducto(productId)
   // Oferta REAL (nunca inventada — ver api/stock.js#ofertaFor).
@@ -293,6 +306,12 @@ export default function ProductPage() {
                 <h1 className="hero-line mb-4 font-serif text-4xl font-light leading-[1.1] text-ink md:text-5xl" style={{ animationDelay: '0.12s' }}>
                   {product.name}
                 </h1>
+                {ventas && (
+                  <p className="hero-line mb-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-ink-soft" style={{ animationDelay: '0.14s' }}>
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-clay" aria-hidden="true" />
+                    {ventas.pedidos} pedidos en los últimos 7 días
+                  </p>
+                )}
                 <div className="hero-line mb-6" style={{ animationDelay: '0.16s' }}>
                   {oferta ? (
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -307,10 +326,15 @@ export default function ProductPage() {
                       {formatPEN(precio) || <span className="text-ink-soft">Precio a consultar</span>}
                     </p>
                   )}
-                  {oferta?.hasta && (
-                    <p className="mt-1 text-[11px] uppercase tracking-[0.14em] text-clay-dark">
-                      Oferta por tiempo limitado — hasta el {formatFechaCorta(oferta.hasta)}
+                  {oferta && precio != null && (
+                    <p className="mt-1.5 text-xs font-light text-ink-soft">
+                      Ahorras {formatPEN((oferta.precioAnteriorPEN - precio).toFixed(2))}
                     </p>
+                  )}
+                  {oferta?.hasta && (
+                    <div className="mt-5">
+                      <CuentaRegresiva hasta={oferta.hasta} porcentaje={oferta.porcentaje} />
+                    </div>
                   )}
                 </div>
                 <p className="hero-line mb-9 max-w-md font-light leading-relaxed text-ink-soft" style={{ animationDelay: '0.2s' }}>
@@ -359,12 +383,13 @@ export default function ProductPage() {
                       onTallaSugerida={setTallaSugerida}
                     />
                   </div>
-                  <div className="flex flex-wrap gap-2.5">
+                  <div className="flex flex-wrap gap-x-2.5 gap-y-1">
                     {product.sizes.map((size) => {
                       const disabled = unavailableSizes.includes(size)
+                      const pocas = disabled ? null : pocasDe(size)
                       return (
+                        <div key={size} className="flex flex-col items-center">
                         <button
-                          key={size}
                           type="button"
                           disabled={disabled}
                           onClick={() => setSelectedSize(size)}
@@ -387,14 +412,24 @@ export default function ProductPage() {
                               <CheckIcon className="h-2.5 w-2.5" strokeWidth={3} />
                             </span>
                           )}
+                          {pocas && <span className="sr-only">, quedan {pocas}</span>}
                         </button>
+                        <span className={`mt-1 h-3.5 text-[9px] uppercase tracking-[0.12em] text-clay-dark ${pocas ? '' : 'invisible'}`} aria-hidden="true">
+                          {pocas ? `Quedan ${pocas}` : '·'}
+                        </span>
+                        </div>
                       )
                     })}
                   </div>
                 </div>
 
                 {/* Disponibilidad en vivo (discreto; oculto si no hay hoja conectada) */}
-                {stockStyle && (
+                {pocasElegida ? (
+                  <p className="mb-8 flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-clay-dark" aria-live="polite">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-clay-dark" aria-hidden="true" />
+                    {pocasElegida === 1 ? 'Última pieza' : `Últimas ${pocasElegida} piezas`} en talla {selectedSize} · {selectedColor}
+                  </p>
+                ) : stockStyle && (
                   <div
                     className="mb-8 flex items-center gap-2 text-[11px] uppercase tracking-[0.12em]"
                     style={{ color: stockStyle.color }}
@@ -423,7 +458,7 @@ export default function ProductPage() {
                     directo al checkout), por eso es la acción principal;
                     "Agregar al carrito" queda como secundaria para quien
                     sigue viendo más prendas. */}
-                <div className="space-y-3">
+                <div ref={anclaComprarRef} className="space-y-3">
                   <button
                     type="button"
                     onClick={handleBuyNow}
@@ -450,17 +485,10 @@ export default function ProductPage() {
                   </a>
                 </div>
 
-                {/* Línea de confianza (envío y cambios; sin precios) */}
-                <div className="mt-5 flex flex-col gap-2 text-[11px] font-light text-ink-muted sm:flex-row sm:items-center sm:gap-5">
-                  <span className="inline-flex items-center gap-1.5">
-                    <TruckIcon className="h-4 w-4 text-clay" />
-                    Envío gratis desde S/ 60
-                  </span>
-                  <span className="hidden text-ink/20 sm:inline">·</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowPathIcon className="h-4 w-4 text-clay" />
-                    Cambios dentro de 7 días
-                  </span>
+                {/* Promesa de entrega y confianza — plazos reales; la hora de
+                    corte solo aparece si está configurada en /admin/ajustes. */}
+                <div className="mt-8">
+                  <PromesaEntrega despachoConfig={despacho} subtotal={precio != null ? precio * quantity : null} />
                 </div>
 
                 {/* Acordeón — hairlines refinados */}
@@ -568,6 +596,15 @@ export default function ProductPage() {
           </section>
         )}
       </div>
+
+      <BarraCompraMovil
+        anclaRef={anclaComprarRef}
+        precio={precio}
+        precioAntes={oferta?.precioAnteriorPEN}
+        talla={selectedSize}
+        color={selectedColor}
+        onAgregar={handleAddToCart}
+      />
     </Layout>
   )
 }

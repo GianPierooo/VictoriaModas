@@ -7,7 +7,9 @@ import { useWishlist } from '../context/WishlistContext.jsx'
 import ResponsiveImage from './ResponsiveImage.jsx'
 import { useInViewReveal } from '../motion/useInViewReveal.js'
 import { useStock } from '../hooks/useStock.js'
-import { formatPEN, formatFechaCorta } from '../utils/price.js'
+import { formatPEN } from '../utils/price.js'
+import { etiquetaSegura } from '../utils/urgencia.js'
+import CuentaRegresiva from './producto/CuentaRegresiva.jsx'
 
 const MAX_SWATCHES = 4
 
@@ -63,8 +65,10 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
   // Con oferta real, el badge lo calcula el servidor (nunca texto suelto);
   // el campo "badge" del admin queda solo para etiquetas sin número
   // ("Nuevo", "Edición limitada") cuando no hay una rebaja real que mostrar.
-  const badgeTexto = oferta ? `-${oferta.porcentaje}%` : badge
-  const isOffer = Boolean(oferta) || (badge && (badge.includes('%') || badge.toLowerCase().includes('oferta')))
+  // Candado: una etiqueta de texto con número, "%" u "oferta" NUNCA se
+  // muestra (sería un descuento que no existe). Ver utils/urgencia.js.
+  const badgeTexto = oferta ? `−${oferta.porcentaje}%` : etiquetaSegura(badge)
+  const isOffer = Boolean(oferta)
 
   return (
     <article
@@ -210,9 +214,9 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
               </p>
             )}
             {oferta?.hasta && (
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.14em] text-clay-dark">
-                Oferta hasta el {formatFechaCorta(oferta.hasta)}
-              </p>
+              <div className="mt-0.5">
+                <CuentaRegresiva hasta={oferta.hasta} compacta />
+              </div>
             )}
             {estadoProducto === 'ultimas' && (
               <p className="mt-1.5 text-[10px] uppercase tracking-[0.18em] text-clay-dark">
