@@ -16,6 +16,9 @@ const MAX_SWATCHES = 4
 
 // `prioridad`: la primera fila del catálogo carga sus fotos de inmediato y con
 // prioridad alta (es el contenido principal de la vista; ver Lighthouse LCP).
+// Fotos digitalizadas (fondo blanco) — ver CLAUDE.md, "Fotos digitalizadas".
+const esFotoDigital = (url) => typeof url === 'string' && url.includes('-digital-')
+
 export default function ProductCard({ product, index = 0, prioridad = false }) {
   const { id, name, image, badge, category, colors, colorImages } = product
 
@@ -44,15 +47,23 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
     toggleFavorite(id)
   }
 
-  // Imágenes vigentes: las del color activo, o las generales del producto
+  // Imágenes vigentes: las del color activo; sin color elegido, las del color
+  // que tenga foto digitalizada (fondo blanco), o las generales del producto.
   const images = useMemo(() => {
     if (activeColor && colorImages?.[activeColor]?.length) return colorImages[activeColor]
+    const conDigital = Object.values(colorImages || {}).find((urls) => urls.some(esFotoDigital))
+    if (conDigital) return conDigital
     if (product.images?.length) return product.images
     return image ? [image] : []
   }, [activeColor, colorImages, product.images, image])
 
-  const front = images[0]
-  const back = images[1] || null
+  // Como en las tiendas de moda: en el catálogo va la foto digitalizada y al
+  // pasar por encima, la prenda puesta en modelo. Sin foto digital, como antes
+  // (frente y espalda en modelo). En la ficha, el modelo va primero.
+  const digitales = images.filter(esFotoDigital)
+  const enModelo = images.filter((u) => !esFotoDigital(u))
+  const front = digitales[0] || images[0]
+  const back = digitales.length ? enModelo[0] || digitales[1] || null : images[1] || null
 
   // Capa inferior del crossfade al cambiar de color: conserva la imagen anterior
   // mientras la nueva aparece encima con fade
