@@ -22,6 +22,9 @@ import { formatPEN } from '../utils/price.js'
 import { trackEvent } from '../lib/metaPixel.js'
 import { useDatosVenta } from '../hooks/useDatosVenta.js'
 import { reglasValidas, nombrePrenda } from '../lib/packs.js'
+import ResenasProducto from '../components/resenas/ResenasProducto.jsx'
+import Estrellas from '../components/resenas/Estrellas.jsx'
+import { useResumenResenas } from '../hooks/useResumenResenas.js'
 import { UMBRAL_POCAS } from '../utils/urgencia.js'
 import CuentaRegresiva from '../components/producto/CuentaRegresiva.jsx'
 import PromesaEntrega from '../components/producto/PromesaEntrega.jsx'
@@ -210,6 +213,9 @@ export default function ProductPage() {
   const categoryLabel = product.category.charAt(0).toUpperCase() + product.category.slice(1)
 
   // SEO: título dinámico + JSON-LD Product (sin price: el modelo es por WhatsApp)
+  // Reseñas verificadas (solo aprobadas). aggregateRating solo si existen.
+  const resumenDe = useResumenResenas()
+  const resumenResenas = resumenDe(productId)
   const productJsonLd = useMemo(() => ({
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -218,7 +224,10 @@ export default function ProductPage() {
     image: (product.images || [product.image]).map(src => `${SITE_URL}${src}`),
     category: categoryLabel,
     brand: { '@type': 'Brand', name: 'Victoria Modas' },
-  }), [product, categoryLabel])
+    ...(resumenResenas && {
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: resumenResenas.promedio, reviewCount: resumenResenas.cantidad, bestRating: 5, worstRating: 1 },
+    }),
+  }), [product, categoryLabel, resumenResenas?.promedio, resumenResenas?.cantidad]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useDocumentMeta({
     title: `${product.name} | Victoria Modas`,
@@ -318,6 +327,18 @@ export default function ProductPage() {
                 <h1 className="hero-line mb-4 font-serif text-4xl font-light leading-[1.1] text-ink md:text-5xl" style={{ animationDelay: '0.12s' }}>
                   {product.name}
                 </h1>
+                {resumenResenas && (
+                  <a
+                    href="#resenas"
+                    className="hero-line mb-4 inline-flex items-center gap-2 text-xs font-light text-ink-soft transition-colors hover:text-clay"
+                    style={{ animationDelay: '0.13s' }}
+                  >
+                    <Estrellas valor={resumenResenas.promedio} />
+                    <span>
+                      {resumenResenas.promedio.toFixed(1)} · {resumenResenas.cantidad} {resumenResenas.cantidad === 1 ? 'reseña' : 'reseñas'}
+                    </span>
+                  </a>
+                )}
                 {ventas && (
                   <p className="hero-line mb-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-ink-soft" style={{ animationDelay: '0.14s' }}>
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-clay" aria-hidden="true" />
@@ -568,6 +589,8 @@ export default function ProductPage() {
         </div>
 
         {/* También te puede gustar — carrusel horizontal (coherente con el Home) */}
+        <ResenasProducto productoId={productId} />
+
         {relatedProducts.length > 0 && (
           <section className="overflow-hidden bg-cream py-20 md:py-28">
             <div className="mx-auto mb-10 flex max-w-7xl items-end justify-between gap-6 px-6 lg:px-8">

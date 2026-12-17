@@ -65,6 +65,7 @@ const NOMBRES = {
   vestidos: ['vestido', 'vestidos'],
   blusas: ['blusa', 'blusas'],
   abrigos: ['abrigo', 'abrigos'],
+  conjuntos: ['conjunto', 'conjuntos'],
 }
 
 export function nombrePrenda(categoria, n) {

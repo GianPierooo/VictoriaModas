@@ -264,6 +264,7 @@ const CATEGORIAS_PACK = [
   { v: 'pantalones', l: 'Pantalones' },
   { v: 'vestidos', l: 'Vestidos' },
   { v: 'blusas', l: 'Blusas' },
+  { v: 'conjuntos', l: 'Conjuntos' },
   { v: 'abrigos', l: 'Abrigos' },
 ]
 const PACKS_INICIAL = { activo: false, reglas: [{ categoria: 'pantalones', cantidad: 2, monto: 10 }] }

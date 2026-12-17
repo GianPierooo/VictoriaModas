@@ -7,6 +7,8 @@ import { useWishlist } from '../context/WishlistContext.jsx'
 import ResponsiveImage from './ResponsiveImage.jsx'
 import { useInViewReveal } from '../motion/useInViewReveal.js'
 import { useStock } from '../hooks/useStock.js'
+import { useResumenResenas } from '../hooks/useResumenResenas.js'
+import Estrellas from './resenas/Estrellas.jsx'
 import { useDatosVenta } from '../hooks/useDatosVenta.js'
 import { formatPEN } from '../utils/price.js'
 import { etiquetaSegura } from '../utils/urgencia.js'
@@ -81,6 +83,7 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
   // muestra (sería un descuento que no existe). Ver utils/urgencia.js.
   // "Más vendido" solo si el ranking real (30 días, 3+ pedidos) lo dice.
   const { esMasVendido } = useDatosVenta()
+  const resumen = useResumenResenas()(id)
   const badgeTexto = oferta ? `−${oferta.porcentaje}%` : esMasVendido(id) ? 'Más vendido' : etiquetaSegura(badge)
   const isOffer = Boolean(oferta)
 
@@ -217,6 +220,12 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
             <h3 className="font-serif text-base sm:text-lg text-ink font-light leading-snug group-hover:text-clay transition-colors duration-300">
               {name}
             </h3>
+            {resumen && (
+              <p className="mt-1 flex items-center justify-center gap-1.5 text-[11px] font-light text-ink-muted">
+                <Estrellas valor={resumen.promedio} tamano="h-3 w-3" />
+                <span>({resumen.cantidad})</span>
+              </p>
+            )}
             {oferta ? (
               <p className="mt-1 flex items-center justify-center gap-2 text-sm font-light">
                 <span className="text-ink-muted line-through">{formatPEN(oferta.precioAnteriorPEN)}</span>

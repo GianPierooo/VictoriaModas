@@ -60,6 +60,9 @@ const NotFoundPage = lazyWithReload(() => import('./pages/NotFoundPage.jsx'))
 // Panel admin — un solo panel para todo (productos, stock, catálogo base,
 // cupones = admin únicamente; ventas/clientes = admin o vendedor). Ver
 // AdminLayout.jsx para el filtro de nav por rol.
+const ConjuntosPage = lazyWithReload(() => import('./pages/ConjuntosPage.jsx'))
+const ResenaPage = lazyWithReload(() => import('./pages/ResenaPage.jsx'))
+const AdminResenasPage = lazyWithReload(() => import('./pages/admin/AdminResenasPage.jsx'))
 const AdminLayout = lazyWithReload(() => import('./components/admin/AdminLayout.jsx'))
 const AdminProductsListPage = lazyWithReload(() => import('./pages/admin/AdminProductsListPage.jsx'))
 const AdminProductFormPage = lazyWithReload(() => import('./pages/admin/AdminProductFormPage.jsx'))
@@ -90,6 +93,7 @@ const router = createBrowserRouter([
   { path: '/vestidos', element: withSuspense(<VestidosPage />) },
   { path: '/blusas', element: withSuspense(<BlusasPage />) },
   { path: '/pantalones', element: withSuspense(<PantalonesPage />) },
+  { path: '/conjuntos', element: withSuspense(<ConjuntosPage />) },
   { path: '/abrigos', element: withSuspense(<AbrigosPage />) },
   { path: '/nosotros', element: withSuspense(<AboutPage />) },
   { path: '/contacto', element: withSuspense(<ContactPage />) },
@@ -104,6 +108,7 @@ const router = createBrowserRouter([
   { path: '/mi-cuenta', element: withSuspense(<AccountPage />) },
   { path: '/restablecer-contrasena', element: withSuspense(<ResetPasswordPage />) },
   { path: '/mayoristas', element: withSuspense(<MayoristasPage />) },
+  { path: '/resena/:token', element: withSuspense(<ResenaPage />) },
   {
     // Un solo panel para admin y vendedor (antes /panel-ventas era aparte —
     // fusionado por feedback: "el admin debe tener todo"). Cada ruta hija
@@ -154,6 +159,7 @@ const router = createBrowserRouter([
       { path: 'ventas/nueva', element: withSuspense(<AdminVentaFormPage />) },
       { path: 'clientes', element: withSuspense(<AdminClientesPage />) },
       { path: 'reclamaciones', element: withSuspense(<AdminReclamacionesPage />) },
+      { path: 'resenas', element: withSuspense(<AdminResenasPage />) },
     ],
   },
   // 404 coherente con el sistema (cualquier ruta no registrada)

@@ -5,7 +5,9 @@ import WelcomePopup from './WelcomePopup.jsx'
 import MetaPixelPageView from './MetaPixelPageView.jsx'
 import PageTransition from '../motion/PageTransition.jsx'
 
-export default function Layout({ children, fullWidth = false }) {
+// sinBienvenida: páginas donde la ruleta de bienvenida estorba (p. ej. la
+// reseña de una clienta que ya compró).
+export default function Layout({ children, fullWidth = false, sinBienvenida = false }) {
   return (
     <>
       <AnnouncementBanner />
@@ -14,7 +16,7 @@ export default function Layout({ children, fullWidth = false }) {
         {children}
       </PageTransition>
       <Footer />
-      <WelcomePopup />
+      {!sinBienvenida && <WelcomePopup />}
       <MetaPixelPageView />
     </>
   )

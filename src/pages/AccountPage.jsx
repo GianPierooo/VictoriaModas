@@ -345,6 +345,14 @@ function OrdersTab({ userId }) {
               <span>Total</span>
               <span>{formatPEN(v.total) || `S/ ${v.total}`}</span>
             </p>
+            {['enviado', 'entregado'].includes(v.estado) && v.token_resena && (
+              <Link
+                to={`/resena/${v.token_resena}`}
+                className="mt-4 inline-block text-xs uppercase tracking-[0.15em] text-clay underline-offset-4 hover:underline"
+              >
+                Escribir reseña de este pedido
+              </Link>
+            )}
           </div>
         )
       })}

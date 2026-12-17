@@ -1,3 +1,4 @@
+import { enlaceResena } from '../../lib/resenas.js'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon, PrinterIcon } from '@heroicons/react/24/outline'
@@ -323,6 +324,16 @@ function DetalleVenta({ venta, onClose, onEstado, onNotas }) {
     telefono,
     `Hola${nombre ? ` ${nombre}` : ''}, te escribimos de Victoria Modas sobre tu pedido ${venta.codigo}.`
   )
+  // Reseña verificada: solo con pedidos ya despachados o entregados (la base
+  // rechaza el enlace en cualquier otro estado).
+  const puedeResenar = ['enviado', 'entregado'].includes(venta.estado) && venta.token_resena
+  const waResena = puedeResenar
+    ? whatsappHref(
+        telefono,
+        `Hola${nombre ? ` ${nombre}` : ''} 🤍 Esperamos que tu pedido ${venta.codigo} te haya encantado. ¿Nos cuentas qué tal te quedó? ` +
+          `Tu opinión ayuda a otras clientas a elegir su talla. Toma un minuto: ${enlaceResena(venta.token_resena)}`
+      )
+    : null
 
   const guardarNotas = async () => {
     setGuardando(true)
@@ -358,6 +369,20 @@ function DetalleVenta({ venta, onClose, onEstado, onNotas }) {
             <a href={wa} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
               WhatsApp a la clienta
             </a>
+          )}
+          {waResena && (
+            <a href={waResena} target="_blank" rel="noopener noreferrer" className={btnSecondary}>
+              Pedir reseña por WhatsApp
+            </a>
+          )}
+          {puedeResenar && !waResena && (
+            <button
+              type="button"
+              className={btnSecondary}
+              onClick={() => navigator.clipboard.writeText(enlaceResena(venta.token_resena)).then(() => toast.success('Enlace de reseña copiado.'))}
+            >
+              Copiar enlace de reseña
+            </button>
           )}
         </div>
       }
