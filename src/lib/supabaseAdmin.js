@@ -94,12 +94,19 @@ export async function getProductoAdmin(id) {
     .from('productos')
     .select(`
       *,
-      producto_variantes(*, tallas(nombre), colores(nombre, hex)),
+      producto_variantes(id, producto_id, talla_id, color_id, stock, precio_menor_pen, precio_menor_usd, canal, activo, precio_anterior_pen, oferta_hasta, codigo, tallas(nombre), colores(nombre, hex)),
       producto_imagenes(*, colores(nombre))
     `)
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
+  if (!data) return data
+  // El precio de mayoreo no es legible por SELECT (ni para el staff): se pide
+  // por RPC, que exige es_staff(). Ver migración 20261217_precio_mayor_privado.
+  const { data: mayor, error: errMayor } = await supabase.rpc('admin_precios_mayor', { p_producto_id: id })
+  if (errMayor) throw errMayor
+  const porId = new Map((mayor || []).map((m) => [m.id, m.precio_mayor_pen]))
+  data.producto_variantes = (data.producto_variantes || []).map((v) => ({ ...v, precio_mayor_pen: porId.get(v.id) ?? null }))
   return data
 }
 
@@ -164,7 +171,6 @@ export async function replaceVariantes(productoId, variantes) {
     color_id: v.color_id,
     stock: Number(v.stock) || 0,
     precio_menor_pen: v.precio_menor_pen === '' ? null : Number(v.precio_menor_pen),
-    precio_mayor_pen: v.precio_mayor_pen === '' ? null : Number(v.precio_mayor_pen),
     precio_menor_usd: v.precio_menor_usd === '' ? null : Number(v.precio_menor_usd),
     // Precio "de antes" para mostrar tachado — SOLO si es un número real que
     // el dueño cargó a propósito (nunca se calcula ni se inventa). Vacío =
@@ -178,8 +184,24 @@ export async function replaceVariantes(productoId, variantes) {
     activo: v.activo !== false,
   }))
   if (filas.length) {
-    const { error } = await supabase.from('producto_variantes').upsert(filas)
+    // Sin precio_mayor_pen: el upsert necesitaría leer esa columna, y nadie
+    // puede. Se guarda aparte con la RPC admin_guardar_precios_mayor.
+    const { data: guardadas, error } = await supabase
+      .from('producto_variantes')
+      .upsert(filas)
+      .select('id, talla_id, color_id')
     if (error) throw error
+    const idPor = new Map((guardadas || []).map((g) => [`${g.talla_id}|${g.color_id}`, g.id]))
+    const precios = variantes
+      .map((v) => ({
+        id: v.id || idPor.get(`${v.talla_id}|${v.color_id}`),
+        precio: v.precio_mayor_pen === '' || v.precio_mayor_pen == null ? null : Number(v.precio_mayor_pen),
+      }))
+      .filter((p) => p.id)
+    if (precios.length) {
+      const { error: errMayor } = await supabase.rpc('admin_guardar_precios_mayor', { p_precios: precios })
+      if (errMayor) throw errMayor
+    }
   }
 }
 
@@ -515,7 +537,7 @@ export async function listProductosParaVenta() {
   if (guard(true)) return []
   const { data, error } = await supabase
     .from('productos')
-    .select('id, nombre, producto_variantes(*, tallas(nombre), colores(nombre))')
+    .select('id, nombre, producto_variantes(id, producto_id, talla_id, color_id, stock, precio_menor_pen, precio_menor_usd, canal, activo, precio_anterior_pen, oferta_hasta, codigo, tallas(nombre), colores(nombre))')
     .eq('activo', true)
     .order('nombre')
   if (error) throw error
