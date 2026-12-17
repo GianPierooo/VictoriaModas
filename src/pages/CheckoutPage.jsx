@@ -11,8 +11,9 @@ import { useCart } from '../context/CartContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { supabase } from '../lib/supabaseClient.js'
 import { useStock } from '../hooks/useStock.js'
-import { formatPEN, cartTotal } from '../utils/price.js'
-import { calcularDescuento } from '../lib/cupones.js'
+import { formatPEN } from '../utils/price.js'
+import { nombrePrenda } from '../lib/packs.js'
+import { useResumenCarrito } from '../hooks/useResumenCarrito.js'
 import { generateOrderMessage, generateWhatsAppMessage, buildWhatsAppHref, openWhatsApp } from '../utils/whatsappUtils.js'
 import { buildOrderPayload, registerOrder } from '../utils/orderUtils.js'
 import { useDocumentMeta } from '../hooks/useDocumentMeta.js'
@@ -94,12 +95,15 @@ export default function CheckoutPage() {
     if (items.length > 0) loadCulqiScript()
   }, [items.length])
 
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
-  const { total, allPriced } = cartTotal(items, priceOf)
-  const descuento = allPriced ? calcularDescuento(coupon, total) : 0
+  // Un solo cálculo compartido con el carrito (pack + cupón). El cobro real
+  // lo recalcula api/culqi-cobrar.js en el servidor con la misma regla.
+  const resumen = useResumenCarrito()
+  const { totalItems, allPriced, pack, ahorroTotal } = resumen
+  const total = resumen.subtotal
+  const descuento = resumen.descuentoCupon
   // Total en soles solo si TODAS las líneas tienen precio (si no, se coordina
-  // por WhatsApp). Ya con el descuento del cupón aplicado.
-  const totalPEN = allPriced ? Math.max(0, total - descuento) : null
+  // por WhatsApp). Ya con pack y cupón aplicados.
+  const totalPEN = resumen.total
 
   // Meta Ads: InicioCheckout una vez, al entrar con algo en el carrito
   // (los early-return de "carrito vacío"/"confirmado" van más abajo, así
@@ -159,8 +163,8 @@ export default function CheckoutPage() {
     // flujo de WhatsApp continúa igual. Va antes de openWhatsApp para no perder
     // el gesto de clic (evita bloqueo de popup).
     const datosPedido = { ...formData, telefono, ciudad }
-    registerOrder(buildOrderPayload(datosPedido, items, totalPEN, coupon))
-    openWhatsApp(generateOrderMessage(datosPedido, items, totalPEN, coupon))
+    registerOrder(buildOrderPayload(datosPedido, items, totalPEN, coupon, pack.descuento))
+    openWhatsApp(generateOrderMessage(datosPedido, items, totalPEN, coupon, pack.descuento))
     setConfirmedItems(items)
     setConfirmed(true)
     window.scrollTo({ top: 0, behavior: 'instant' })
@@ -578,6 +582,12 @@ export default function CheckoutPage() {
                     <span>Artículos</span>
                     <span className="text-ink">{totalItems}</span>
                   </div>
+                  {pack.descuento > 0 && (
+                    <div className="flex items-center justify-between text-clay">
+                      <span>Pack ({pack.grupos * pack.regla.cantidad} {nombrePrenda(pack.regla.categoria, 2)})</span>
+                      <span>-{formatPEN(pack.descuento)}</span>
+                    </div>
+                  )}
                   {descuento > 0 && (
                     <div className="flex items-center justify-between text-clay">
                       <span>Descuento ({coupon.codigo})</span>
@@ -590,6 +600,9 @@ export default function CheckoutPage() {
                       {allPriced ? formatPEN(totalPEN) : <span className="text-lg text-ink-muted">A consultar</span>}
                     </span>
                   </div>
+                  {allPriced && ahorroTotal > 0 && (
+                    <p className="text-right text-xs text-clay">Ahorras {formatPEN(ahorroTotal)} en este pedido</p>
+                  )}
                 </div>
 
                 <p className="mt-5 text-xs font-light leading-relaxed text-ink-muted">

@@ -25,6 +25,7 @@
 // mano desde /admin/stock (perder una venta ya cobrada sería peor).
 // ============================================================
 import { createClient } from '@supabase/supabase-js'
+import { calcularPack } from '../src/lib/packs.js'
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
@@ -87,10 +88,20 @@ export default async function handler(req, res) {
     if (match.stock < cantidad) {
       return res.status(200).json({ ok: false, error: `Ya no queda stock suficiente de "${it.id}" (${match.color} / ${match.talla}).` })
     }
-    lineas.push({ varianteId: match.varianteId, cantidad, precio: match.precioMenorPEN })
+    lineas.push({ varianteId: match.varianteId, cantidad, precio: match.precioMenorPEN, categoria: match.categoria })
   }
 
   const subtotal = lineas.reduce((sum, l) => sum + l.precio * l.cantidad, 0)
+
+  // ---- 2b) Pack ("lleva 2 y ahorra") — configuración leída AQUÍ desde
+  // `ajustes` y categoría real de cada variante; nunca lo que diga el navegador.
+  let packDescuento = 0
+  try {
+    const { data: packCfg } = await supabase.from('ajustes').select('valor').eq('clave', 'packs').maybeSingle()
+    packDescuento = calcularPack(packCfg?.valor, lineas).descuento
+  } catch {
+    packDescuento = 0 // sin configuración legible no se regala nada
+  }
 
   // ---- 3) Identidad de quien compra (ANTES de cobrar, porque el límite de
   // usos por persona del cupón depende de ella). Si mandó token de sesión se
@@ -113,9 +124,12 @@ export default async function handler(req, res) {
     })
     if (!resultado.ok) return res.status(200).json({ ok: false, error: resultado.motivo })
     cupon = resultado.cupon
-    descuento = calcularDescuentoServidor(cupon, subtotal)
+    descuento = calcularDescuentoServidor(cupon, subtotal - packDescuento)
   }
 
+  // El cupón se calcula sobre lo que queda después del pack (no se descuenta
+  // dos veces la misma plata). `descuento` en la venta = pack + cupón.
+  descuento += packDescuento
   const total = Math.max(0, subtotal - descuento)
   const amount = Math.round(total * 100) // céntimos
   if (amount < 100) {
@@ -232,7 +246,7 @@ export default async function handler(req, res) {
       console.error(
         '[api/culqi-cobrar] cobro OK (chargeId=%s) pero falló registrar la venta — reconstruir a mano en /admin/ventas:',
         charge.id,
-        JSON.stringify({ lineas, cupon: cupon?.codigo, total }),
+        JSON.stringify({ lineas, cupon: cupon?.codigo, pack: packDescuento, total }),
         err && err.message
       )
     }
@@ -241,7 +255,7 @@ export default async function handler(req, res) {
   }
 
   // ---- 6) Registro del pedido en la hoja (best-effort, no bloquea la respuesta) ----
-  registrarPedidoEnHoja({ cliente, items, total, cupon }).catch(() => {})
+  registrarPedidoEnHoja({ cliente, items, total, cupon, packDescuento }).catch(() => {})
 
   return res.status(200).json({ ok: true, chargeId: charge.id, ventaId, total })
 }
@@ -329,7 +343,7 @@ async function generarCuponRecompensaReferido(admin, referenteUserId, ventaId) {
 async function fetchVariantes(supabase) {
   const { data, error } = await supabase
     .from('producto_variantes')
-    .select('id, producto_id, stock, canal, activo, precio_menor_pen, tallas(nombre), colores(nombre), productos!inner(activo)')
+    .select('id, producto_id, stock, canal, activo, precio_menor_pen, tallas(nombre), colores(nombre), productos!inner(activo, categorias(slug))')
     .eq('activo', true)
     .in('canal', ['menor', 'ambos'])
     .eq('productos.activo', true)
@@ -341,6 +355,7 @@ async function fetchVariantes(supabase) {
     talla: r.tallas?.nombre || '',
     stock: r.stock,
     precioMenorPEN: r.precio_menor_pen,
+    categoria: r.productos?.categorias?.slug || '',
   }))
 }
 
@@ -485,13 +500,13 @@ function calcularDescuentoServidor(cupon, subtotal) {
 
 // Reusa el mismo Apps Script que /api/pedido.js, marcando el canal como
 // pagado en línea para que el dueño lo distinga en la hoja.
-async function registrarPedidoEnHoja({ cliente, items, total, cupon }) {
+async function registrarPedidoEnHoja({ cliente, items, total, cupon, packDescuento }) {
   const url = process.env.SHEETS_WEBAPP_URL
   if (!url) return
   const detalle = items
     .map((it) => `${it.cantidad}× ${it.id}${it.color || it.talla ? ` (${[it.color, it.talla].filter(Boolean).join('/')})` : ''}`)
     .join('; ')
-  const extras = [cupon ? `Cupón: ${cupon.codigo}` : ''].filter(Boolean).join(' — ')
+  const extras = [cupon ? `Cupón: ${cupon.codigo}` : '', packDescuento ? `Pack: -S/ ${packDescuento}` : ''].filter(Boolean).join(' — ')
   const pedido = {
     canal: 'menor',
     cliente: String(cliente.nombre || '').trim(),

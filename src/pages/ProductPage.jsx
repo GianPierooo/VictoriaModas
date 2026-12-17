@@ -21,6 +21,7 @@ import { useStock, estadoStyle } from '../hooks/useStock.js'
 import { formatPEN } from '../utils/price.js'
 import { trackEvent } from '../lib/metaPixel.js'
 import { useDatosVenta } from '../hooks/useDatosVenta.js'
+import { reglasValidas, nombrePrenda } from '../lib/packs.js'
 import { UMBRAL_POCAS } from '../utils/urgencia.js'
 import CuentaRegresiva from '../components/producto/CuentaRegresiva.jsx'
 import PromesaEntrega from '../components/producto/PromesaEntrega.jsx'
@@ -74,7 +75,11 @@ export default function ProductPage() {
   }
   const pocasElegida = pocasDe(selectedSize)
   // Prueba social y despacho: solo datos reales (ver hooks/useDatosVenta.js).
-  const { ventasSemana, despacho } = useDatosVenta()
+  const { ventasSemana, despacho, packs } = useDatosVenta()
+  // Pack activo para esta categoría (mismo monto que cobra el servidor).
+  const packDeEsta = product
+    ? reglasValidas(packs).filter((r) => !r.categoria || r.categoria === product.category).sort((a, b) => b.monto - a.monto)[0] || null
+    : null
   const ventas = ventasSemana(productId)
   const anclaComprarRef = useRef(null)
   // Precio retail: el de la variante elegida, o el representativo del producto.
@@ -336,6 +341,11 @@ export default function ProductPage() {
                   {oferta && precio != null && (
                     <p className="mt-1.5 text-xs font-light text-ink-soft">
                       Ahorras {formatPEN((oferta.precioAnteriorPEN - precio).toFixed(2))}
+                    </p>
+                  )}
+                  {packDeEsta && precio != null && (
+                    <p className="mt-1.5 text-xs font-light text-clay">
+                      Lleva {packDeEsta.cantidad} {nombrePrenda(packDeEsta.categoria, packDeEsta.cantidad)} y ahorra {formatPEN(packDeEsta.monto)}
                     </p>
                   )}
                   {oferta?.hasta && (

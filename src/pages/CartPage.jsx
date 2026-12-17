@@ -5,21 +5,23 @@ import QuantitySelector from '../components/QuantitySelector'
 import ResponsiveImage from '../components/ResponsiveImage.jsx'
 import FreeShippingBar from '../components/FreeShippingBar.jsx'
 import CouponField from '../components/CouponField.jsx'
+import AvisoPack from '../components/carrito/AvisoPack.jsx'
+import CompletaPedido from '../components/carrito/CompletaPedido.jsx'
+import UrgenciaLinea from '../components/carrito/UrgenciaLinea.jsx'
 import { useCart } from '../context/CartContext.jsx'
-import { useStock } from '../hooks/useStock.js'
-import { formatPEN, cartTotal } from '../utils/price.js'
+import { useResumenCarrito } from '../hooks/useResumenCarrito.js'
+import { formatPEN } from '../utils/price.js'
 import { cartItemKey } from '../utils/cart.js'
-import { calcularDescuento } from '../lib/cupones.js'
+import { nombrePrenda } from '../lib/packs.js'
 import { useDocumentMeta } from '../hooks/useDocumentMeta.js'
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, clearCart, coupon } = useCart()
-  const { getPrecio } = useStock()
-  const priceOf = (it) => getPrecio(it.id, it.selectedColor, it.selectedSize)
-  const totalItems = items.reduce((sum, it) => sum + it.quantity, 0)
-  const { total, allPriced } = cartTotal(items, priceOf)
-  const descuento = allPriced ? calcularDescuento(coupon, total) : 0
-  const totalConDescuento = Math.max(0, total - descuento)
+  const resumen = useResumenCarrito()
+  const { lineas, totalItems, allPriced, pack, proximoPack, ahorroTotal } = resumen
+  const total = resumen.subtotal
+  const descuento = resumen.descuentoCupon
+  const totalConDescuento = resumen.total
   useDocumentMeta({ title: 'Tu carrito | Victoria Modas' })
 
   return (
@@ -64,13 +66,15 @@ export default function CartPage() {
             <div className="grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-12">
               {/* Lista de items */}
               <div className="lg:col-span-2">
-                <div className="mb-6">
+                <div className="mb-6 space-y-3">
                   <FreeShippingBar total={total} allPriced={allPriced} />
+                  <AvisoPack pack={pack} proximoPack={proximoPack} />
                 </div>
                 <ul className="border-t border-ink/10">
-                  {items.map((item) => {
+                  {lineas.map((linea) => {
+                    const { item } = linea
                     const key = cartItemKey(item)
-                    const unit = priceOf(item)
+                    const unit = linea.precio
                     return (
                       <li key={key} className="flex gap-5 border-b border-ink/10 py-7 md:gap-7 md:py-8">
                         {/* Foto editorial (3:4) */}
@@ -102,6 +106,7 @@ export default function CartPage() {
                                   {[item.selectedColor, item.selectedSize].filter(Boolean).join(' · ')}
                                 </p>
                               )}
+                              <UrgenciaLinea linea={linea} />
                             </div>
                             {/* Quitar */}
                             <button
@@ -152,6 +157,8 @@ export default function CartPage() {
                     Vaciar carrito
                   </button>
                 </div>
+
+                <CompletaPedido resumen={resumen} className="mt-12" />
               </div>
 
               {/* Resumen sticky */}
@@ -168,6 +175,12 @@ export default function CartPage() {
                       <span className="font-light text-ink-soft">Artículos</span>
                       <span className="text-ink">{totalItems}</span>
                     </div>
+                    {allPriced && pack.descuento > 0 && (
+                      <div className="flex items-center justify-between text-clay">
+                        <span className="font-light">Pack ({pack.grupos * pack.regla.cantidad} {nombrePrenda(pack.regla.categoria, 2)})</span>
+                        <span>-{formatPEN(pack.descuento)}</span>
+                      </div>
+                    )}
                     {descuento > 0 && (
                       <div className="flex items-center justify-between text-clay">
                         <span className="font-light">Descuento ({coupon.codigo})</span>
@@ -180,6 +193,9 @@ export default function CartPage() {
                         {allPriced ? formatPEN(totalConDescuento) : <span className="text-lg text-ink-muted">A consultar</span>}
                       </span>
                     </div>
+                    {allPriced && ahorroTotal > 0 && (
+                      <p className="text-right text-xs text-clay">Ahorras {formatPEN(ahorroTotal)} en este pedido</p>
+                    )}
                   </div>
 
                   <Link
@@ -190,7 +206,7 @@ export default function CartPage() {
                   </Link>
 
                   <p className="mt-5 text-center text-xs font-light leading-relaxed text-ink-muted">
-                    Coordinamos el pago y el envío por WhatsApp.
+                    Paga con tarjeta o coordina por WhatsApp.
                   </p>
 
                   {/* Línea de confianza */}

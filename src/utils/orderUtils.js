@@ -10,7 +10,7 @@
 // `totalPEN` (opcional) = total retail en soles YA con el descuento del
 // cupón aplicado; `coupon` (opcional) = cupón aplicado, para dejar constancia
 // en el registro del pedido.
-export function buildOrderPayload(formData, items, totalPEN = null, coupon = null) {
+export function buildOrderPayload(formData, items, totalPEN = null, coupon = null, packDescuento = 0) {
   const totalItems = items.reduce((sum, it) => sum + it.quantity, 0)
 
   const detalle = items
@@ -26,6 +26,7 @@ export function buildOrderPayload(formData, items, totalPEN = null, coupon = nul
     formData.ciudad?.trim() ? `Ciudad: ${formData.ciudad.trim()}` : '',
     formData.notas?.trim() ? `Notas: ${formData.notas.trim()}` : '',
     coupon ? `Cupón: ${coupon.codigo}` : '',
+    packDescuento > 0 ? `Pack: -S/ ${packDescuento}` : '',
   ]
     .filter(Boolean)
     .join(' — ')

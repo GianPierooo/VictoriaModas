@@ -37,7 +37,7 @@ export const generateWhatsAppMessage = (cartItems) => {
 // `totalPEN` (opcional) = total retail en soles YA con el descuento del
 // cupón aplicado (si hay); `coupon` (opcional) = cupón aplicado, para que la
 // vendedora vea qué código honrar al cerrar la venta.
-export const generateOrderMessage = (formData, items, totalPEN = null, coupon = null) => {
+export const generateOrderMessage = (formData, items, totalPEN = null, coupon = null, packDescuento = 0) => {
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0)
 
   let message = 'Hola, me gustaría hacer un pedido en Victoria Modas.\n\n'
@@ -54,6 +54,9 @@ export const generateOrderMessage = (formData, items, totalPEN = null, coupon = 
   message += '*Detalle del pedido*\n'
   message += buildItemsBlock(items)
   message += `*Total de artículos: ${totalItems}*\n`
+  if (packDescuento > 0) {
+    message += `Pack aplicado: -${formatPEN(packDescuento)}\n`
+  }
   if (coupon) {
     message += `Cupón aplicado: ${coupon.codigo}\n`
   }

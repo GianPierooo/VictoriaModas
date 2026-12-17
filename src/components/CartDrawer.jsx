@@ -16,20 +16,22 @@ import ResponsiveImage from './ResponsiveImage.jsx'
 import QuantitySelector from './QuantitySelector'
 import FreeShippingBar from './FreeShippingBar.jsx'
 import CouponField from './CouponField.jsx'
+import AvisoPack from './carrito/AvisoPack.jsx'
+import CompletaPedido from './carrito/CompletaPedido.jsx'
+import UrgenciaLinea from './carrito/UrgenciaLinea.jsx'
 import { useCart } from '../context/CartContext.jsx'
-import { useStock } from '../hooks/useStock.js'
-import { formatPEN, cartTotal } from '../utils/price.js'
+import { useResumenCarrito } from '../hooks/useResumenCarrito.js'
+import { formatPEN } from '../utils/price.js'
 import { cartItemKey } from '../utils/cart.js'
-import { calcularDescuento } from '../lib/cupones.js'
+import { nombrePrenda } from '../lib/packs.js'
 
 export default function CartDrawer() {
   const { items, drawerOpen, closeDrawer, updateQuantity, removeItem, coupon } = useCart()
-  const { getPrecio } = useStock()
-  const priceOf = (it) => getPrecio(it.id, it.selectedColor, it.selectedSize)
-  const totalItems = items.reduce((sum, it) => sum + it.quantity, 0)
-  const { total, allPriced } = cartTotal(items, priceOf)
-  const descuento = allPriced ? calcularDescuento(coupon, total) : 0
-  const totalConDescuento = Math.max(0, total - descuento)
+  const resumen = useResumenCarrito()
+  const { lineas, totalItems, allPriced, pack, proximoPack, ahorroTotal } = resumen
+  const total = resumen.subtotal
+  const descuento = resumen.descuentoCupon
+  const totalConDescuento = resumen.total
 
   return (
     <Dialog open={drawerOpen} onClose={closeDrawer} className="relative z-[70]">
@@ -76,15 +78,18 @@ export default function CartDrawer() {
                 ) : (
                   <>
                     {/* Barra de envío gratis */}
-                    <div className="px-6 pt-5">
+                    <div className="space-y-2.5 px-6 pt-5">
                       <FreeShippingBar total={total} allPriced={allPriced} />
+                      <AvisoPack pack={pack} proximoPack={proximoPack} onNavigate={closeDrawer} />
                     </div>
 
-                    {/* Líneas del carrito */}
-                    <ul className="flex-1 divide-y divide-ink/10 overflow-y-auto px-6">
-                      {items.map((item) => {
+                    {/* Líneas del carrito + sugerencias (todo desplazable) */}
+                    <div className="flex-1 overflow-y-auto px-6">
+                    <ul className="divide-y divide-ink/10">
+                      {lineas.map((linea) => {
+                        const { item } = linea
                         const key = cartItemKey(item)
-                        const unit = priceOf(item)
+                        const unit = linea.precio
                         return (
                           <li key={key} className="flex gap-4 py-5">
                             <Link
@@ -116,6 +121,7 @@ export default function CartDrawer() {
                                       {[item.selectedColor, item.selectedSize].filter(Boolean).join(' · ')}
                                     </p>
                                   )}
+                                  <UrgenciaLinea linea={linea} />
                                 </div>
                                 <button
                                   type="button"
@@ -145,6 +151,8 @@ export default function CartDrawer() {
                         )
                       })}
                     </ul>
+                    <CompletaPedido resumen={resumen} compacto onNavigate={closeDrawer} className="border-t border-ink/10 py-5" />
+                    </div>
 
                     {/* Pie */}
                     <div className="border-t border-ink/10 px-6 py-5">
@@ -155,25 +163,27 @@ export default function CartDrawer() {
                         <span>Artículos</span>
                         <span>{totalItems}</span>
                       </div>
+                      {allPriced && pack.descuento > 0 && (
+                        <div className="mb-1 flex items-center justify-between text-xs text-clay">
+                          <span>Pack ({pack.grupos * pack.regla.cantidad} {nombrePrenda(pack.regla.categoria, 2)})</span>
+                          <span>-{formatPEN(pack.descuento)}</span>
+                        </div>
+                      )}
                       {descuento > 0 && (
                         <div className="mb-1 flex items-center justify-between text-xs text-clay">
                           <span>Descuento ({coupon.codigo})</span>
                           <span>-{formatPEN(descuento)}</span>
                         </div>
                       )}
-                      <div className="mb-4 flex items-baseline justify-between">
+                      <div className={`flex items-baseline justify-between ${allPriced && ahorroTotal > 0 ? 'mb-0.5' : 'mb-4'}`}>
                         <span className="text-sm font-light text-ink-soft">Subtotal</span>
                         <span className="font-serif text-xl font-light text-ink">
                           {allPriced ? formatPEN(totalConDescuento) : <span className="text-base text-ink-muted">A consultar</span>}
                         </span>
                       </div>
-
-                      {/* ── COSTURA DE PAGO (FUTURO) ──────────────────────────
-                          Cuando se habilite un paso de pago (p. ej. Yape o una
-                          pasarela), iría AQUÍ, antes de derivar a WhatsApp:
-                          un botón/estado de pago que, tras confirmarse, continúe
-                          al checkout. Hoy el modelo es 100% por WhatsApp, así que
-                          no hay lógica de pago. NO implementar aquí. */}
+                      {allPriced && ahorroTotal > 0 && (
+                        <p className="mb-4 text-right text-[11px] text-clay">Ahorras {formatPEN(ahorroTotal)} en este pedido</p>
+                      )}
 
                       <Link
                         to="/checkout"
@@ -190,7 +200,7 @@ export default function CartDrawer() {
                         Ver carrito completo
                       </Link>
                       <p className="mt-4 text-center text-[11px] font-light text-ink-muted">
-                        Coordinamos el pago y el envío por WhatsApp.
+                        Paga con tarjeta o coordina por WhatsApp.
                       </p>
                     </div>
                   </>
