@@ -25,6 +25,8 @@ import { UMBRAL_POCAS } from '../utils/urgencia.js'
 import CuentaRegresiva from '../components/producto/CuentaRegresiva.jsx'
 import PromesaEntrega from '../components/producto/PromesaEntrega.jsx'
 import BarraCompraMovil from '../components/producto/BarraCompraMovil.jsx'
+import VistosRecientemente from '../components/VistosRecientemente.jsx'
+import { registrarVisto } from '../utils/vistos.js'
 
 const SITE_URL = 'https://www.victoriamodas.online'
 
@@ -96,6 +98,11 @@ export default function ProductPage() {
 
   // Meta Ads: ViewContent una vez por producto visto (no en cada cambio de
   // color/talla — solo cuando cambia de prenda).
+  // Historial local "Vistos recientemente" (solo en este navegador).
+  useEffect(() => {
+    registrarVisto(productId)
+  }, [productId])
+
   useEffect(() => {
     trackEvent('ViewContent', {
       content_ids: [productId],
@@ -595,6 +602,8 @@ export default function ProductPage() {
             </div>
           </section>
         )}
+
+        <VistosRecientemente excluir={productId} />
       </div>
 
       <BarraCompraMovil

@@ -22,7 +22,7 @@ function partes(ms) {
 
 const dos = (n) => String(n).padStart(2, '0')
 
-export default function CuentaRegresiva({ hasta, porcentaje, compacta = false }) {
+export default function CuentaRegresiva({ hasta, porcentaje, compacta = false, claseCompacta = 'text-clay-dark' }) {
   const fin = hasta ? new Date(hasta).getTime() : NaN
   const [ahora, setAhora] = useState(() => Date.now())
   const restante = fin - ahora
@@ -40,7 +40,7 @@ export default function CuentaRegresiva({ hasta, porcentaje, compacta = false })
 
   if (compacta) {
     return (
-      <p className="text-[10px] uppercase tracking-[0.14em] text-clay-dark">
+      <p className={`text-[10px] uppercase tracking-[0.14em] ${claseCompacta}`}>
         {conReloj ? (
           <>
             Termina en{' '}

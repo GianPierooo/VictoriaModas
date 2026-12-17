@@ -11,6 +11,10 @@ import Footer from './Footer.jsx'
 import ProductCard from './ProductCard.jsx'
 import PageTransition from '../motion/PageTransition.jsx'
 import { COLOR_HEX } from '../utils/colorMap.js'
+import { useStock } from '../hooks/useStock.js'
+import { useDatosVenta } from '../hooks/useDatosVenta.js'
+import FranjaOferta from './FranjaOferta.jsx'
+import VistosRecientemente from './VistosRecientemente.jsx'
 
 // "VESTIDOS ELEGANTES" → "Vestidos elegantes"
 function toSentenceCase(text) {
@@ -52,7 +56,7 @@ function FilterDropdown({ label, activeCount, children }) {
 
 // ============= COMPONENTE PRINCIPAL =============
 export default function ProductsPage({ products = [], title = "Productos", filters = {} }) {
-  const [sortBy, setSortBy] = useState('popularidad')
+  const [sortBy, setSortBy] = useState('recomendados')
   const [selectedFabrics, setSelectedFabrics] = useState([])
   const [selectedSizes, setSelectedSizes] = useState([])
   const [selectedColors, setSelectedColors] = useState([])
@@ -61,6 +65,14 @@ export default function ProductsPage({ products = [], title = "Productos", filte
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   const allProducts = products
+
+  // Datos REALES para ofertas y ranking (nada se infiere del texto de la
+  // etiqueta: antes "Oferta" filtraba por un "%" escrito a mano).
+  const { getOfertaProducto, getPrecioProducto } = useStock()
+  const { hayRanking, posicion } = useDatosVenta()
+  const ofertas = allProducts.map((p) => getOfertaProducto(p.id)).filter(Boolean)
+  const hayOfertas = ofertas.length > 0
+  const hayNuevos = allProducts.some((p) => p.badge === 'Nuevo')
 
   // Opciones disponibles: usa las de la prop o derívalas de los productos
   const availableSizes = filters.availableSizes || (() => {
@@ -93,14 +105,34 @@ export default function ProductsPage({ products = [], title = "Productos", filte
     if (selectedSizes.length > 0 && !selectedSizes.some(size => product.sizes?.includes(size))) return false
     if (selectedColors.length > 0 && !selectedColors.some(color => product.colors?.includes(color))) return false
     if (selectedFabrics.length > 0 && !selectedFabrics.includes(product.fabric)) return false
-    if (showOnlySale && !product.badge?.includes('%')) return false
+    if (showOnlySale && !getOfertaProducto(product.id)) return false
     if (showOnlyNew && product.badge !== 'Nuevo') return false
     return true
   })
 
+  // Orden. "Recomendados" = más vendidos reales primero (si hay ventas) y
+  // luego el orden del catálogo. Sin precio → al final en los órdenes por precio.
+  const rank = (p) => posicion(p.id) ?? Infinity
+  const precioDe = (p) => getPrecioProducto(p.id)
+  const porPrecio = (dir) => (a, b) => {
+    const pa = precioDe(a)
+    const pb = precioDe(b)
+    if (pa == null && pb == null) return 0
+    if (pa == null) return 1
+    if (pb == null) return -1
+    return dir * (pa - pb)
+  }
   const sortedProducts = [...filteredProducts].sort((a, b) => {
     switch (sortBy) {
       case 'nuevos': return (b.badge === 'Nuevo' ? 1 : 0) - (a.badge === 'Nuevo' ? 1 : 0)
+      case 'precio-asc': return porPrecio(1)(a, b)
+      case 'precio-desc': return porPrecio(-1)(a, b)
+      case 'mas-vendidos':
+      case 'recomendados': {
+        const ra = rank(a)
+        const rb = rank(b)
+        return ra === rb ? 0 : ra < rb ? -1 : 1
+      }
       default: return 0
     }
   })
@@ -203,8 +235,11 @@ export default function ProductsPage({ products = [], title = "Productos", filte
       className={`rounded-full border border-ink/20 bg-transparent px-4 py-2 text-xs uppercase tracking-[0.1em] text-ink-soft focus:border-ink focus:outline-none ${extraClasses}`}
       aria-label="Ordenar por"
     >
-      <option value="popularidad">Popularidad</option>
-      <option value="nuevos">Más nuevos</option>
+      <option value="recomendados">Recomendados</option>
+      {hayRanking && <option value="mas-vendidos">Más vendidos</option>}
+      <option value="precio-asc">Precio: menor a mayor</option>
+      <option value="precio-desc">Precio: mayor a menor</option>
+      {hayNuevos && <option value="nuevos">Más nuevos</option>}
     </select>
   )
 
@@ -232,6 +267,14 @@ export default function ProductsPage({ products = [], title = "Productos", filte
           </div>
         </section>
 
+        {/* Ofertas reales de la categoría (no se muestra si no hay) */}
+        <FranjaOferta
+          ofertas={ofertas}
+          categoria={title.toLowerCase()}
+          activo={showOnlySale}
+          onVer={() => setShowOnlySale((v) => !v)}
+        />
+
         {/* Barra de filtros */}
         <div className="border-b border-ink/10 bg-white">
           <div className="mx-auto max-w-7xl px-6 py-4 lg:px-8">
@@ -253,8 +296,8 @@ export default function ProductsPage({ products = [], title = "Productos", filte
                 </FilterDropdown>
               )}
 
-              {specialToggle('Nuevo', showOnlyNew, () => setShowOnlyNew(v => !v), false)}
-              {specialToggle('Oferta', showOnlySale, () => setShowOnlySale(v => !v), false)}
+              {hayNuevos && specialToggle('Nuevo', showOnlyNew, () => setShowOnlyNew(v => !v), false)}
+              {hayOfertas && specialToggle('En oferta', showOnlySale, () => setShowOnlySale(v => !v), false)}
 
               <div className="ml-auto flex items-center gap-3">
                 {activeFiltersCount > 0 && (
@@ -321,6 +364,8 @@ export default function ProductsPage({ products = [], title = "Productos", filte
             </div>
           )}
         </div>
+
+        <VistosRecientemente />
       </PageTransition>
 
       {/* Panel de filtros móvil (bottom sheet) */}
@@ -383,13 +428,15 @@ export default function ProductsPage({ products = [], title = "Productos", filte
                     {fabricOptions(true)}
                   </div>
                 )}
-                <div>
-                  <p className="mb-3 text-[10px] uppercase tracking-luxe text-ink-muted">Especiales</p>
-                  <div className="flex gap-2">
-                    {specialToggle('Nuevo', showOnlyNew, () => setShowOnlyNew(v => !v), true)}
-                    {specialToggle('Oferta', showOnlySale, () => setShowOnlySale(v => !v), true)}
+                {(hayNuevos || hayOfertas) && (
+                  <div>
+                    <p className="mb-3 text-[10px] uppercase tracking-luxe text-ink-muted">Especiales</p>
+                    <div className="flex gap-2">
+                      {hayNuevos && specialToggle('Nuevo', showOnlyNew, () => setShowOnlyNew(v => !v), true)}
+                      {hayOfertas && specialToggle('En oferta', showOnlySale, () => setShowOnlySale(v => !v), true)}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Acciones */}

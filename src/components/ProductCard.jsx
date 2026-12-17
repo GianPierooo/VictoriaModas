@@ -7,6 +7,7 @@ import { useWishlist } from '../context/WishlistContext.jsx'
 import ResponsiveImage from './ResponsiveImage.jsx'
 import { useInViewReveal } from '../motion/useInViewReveal.js'
 import { useStock } from '../hooks/useStock.js'
+import { useDatosVenta } from '../hooks/useDatosVenta.js'
 import { formatPEN } from '../utils/price.js'
 import { etiquetaSegura } from '../utils/urgencia.js'
 import CuentaRegresiva from './producto/CuentaRegresiva.jsx'
@@ -67,7 +68,9 @@ export default function ProductCard({ product, index = 0, prioridad = false }) {
   // ("Nuevo", "Edición limitada") cuando no hay una rebaja real que mostrar.
   // Candado: una etiqueta de texto con número, "%" u "oferta" NUNCA se
   // muestra (sería un descuento que no existe). Ver utils/urgencia.js.
-  const badgeTexto = oferta ? `−${oferta.porcentaje}%` : etiquetaSegura(badge)
+  // "Más vendido" solo si el ranking real (30 días, 3+ pedidos) lo dice.
+  const { esMasVendido } = useDatosVenta()
+  const badgeTexto = oferta ? `−${oferta.porcentaje}%` : esMasVendido(id) ? 'Más vendido' : etiquetaSegura(badge)
   const isOffer = Boolean(oferta)
 
   return (

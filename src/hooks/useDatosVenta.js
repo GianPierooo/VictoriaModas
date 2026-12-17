@@ -5,6 +5,8 @@
 //    `ventas_semana_productos()` (solo devuelve productos con 3+ pedidos;
 //    con menos, no se muestra nada).
 //  · despacho: config de /admin/ajustes (clave "despacho"), o null.
+//  · posicion(productoId) / esMasVendido(productoId): ranking de los últimos
+//    30 días desde la RPC `ranking_productos()` (solo posiciones, sin cifras).
 // Se piden UNA vez por visita (cache de módulo) y si algo falla la web
 // simplemente no muestra esos elementos.
 // ============================================================
@@ -16,7 +18,7 @@ let inflight = null
 
 async function cargar() {
   if (cache) return cache
-  if (!supabase) return (cache = { ventas: new Map(), despacho: null })
+  if (!supabase) return (cache = { ventas: new Map(), despacho: null, ranking: new Map() })
   inflight ||= Promise.all([
     supabase.rpc('ventas_semana_productos').then(({ data }) => data || [], () => []),
     supabase
@@ -25,10 +27,12 @@ async function cargar() {
       .eq('clave', 'despacho')
       .maybeSingle()
       .then(({ data }) => data?.valor || null, () => null),
-  ]).then(([ventas, despacho]) => {
+    supabase.rpc('ranking_productos').then(({ data }) => data || [], () => []),
+  ]).then(([ventas, despacho, ranking]) => {
     cache = {
       ventas: new Map(ventas.map((v) => [String(v.producto_id), v])),
       despacho,
+      ranking: new Map(ranking.map((r) => [String(r.producto_id), r])),
     }
     return cache
   })
@@ -47,5 +51,8 @@ export function useDatosVenta() {
   return {
     ventasSemana: (id) => datos?.ventas.get(String(id)) || null,
     despacho: datos?.despacho || null,
+    hayRanking: Boolean(datos?.ranking.size),
+    posicion: (id) => datos?.ranking.get(String(id))?.posicion ?? null,
+    esMasVendido: (id) => Boolean(datos?.ranking.get(String(id))?.mas_vendido),
   }
 }
