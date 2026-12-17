@@ -68,7 +68,7 @@ async function fetchFromSupabase() {
   if (!supabase) return null
   const { data, error } = await supabase
     .from('productos')
-    .select('*, categorias(slug), producto_imagenes(*, colores(nombre)), producto_variantes(*, tallas(nombre, orden), colores(nombre))')
+    .select('*, categorias(slug), producto_imagenes(*, colores(nombre)), producto_variantes(id, activo, tallas(nombre, orden), colores(nombre))')
     .eq('activo', true)
   if (error) {
     console.error('[useProducts] Supabase falló, se queda con el catálogo estático:', error.message)
